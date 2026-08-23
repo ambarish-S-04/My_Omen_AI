@@ -261,7 +261,7 @@ class AetherAgent:
                         action_result = system_tools.launch_app(app_name)
                     else:
                         action_result = {"status": "dry_run", "app": app_name}
-                    time.sleep(1.0)  # Give app time to pop up
+                    await asyncio.sleep(1.0)  # Give app time to pop up
 
                 elif action == "run_command":
                     cmd = params.get("command", "")
@@ -276,7 +276,7 @@ class AetherAgent:
                         action_result = web_tools.open_url_in_browser(url)
                     else:
                         action_result = {"status": "dry_run", "url": url}
-                    time.sleep(1.0)
+                    await asyncio.sleep(1.0)
 
                 elif action == "wait":
                     secs = float(params.get("seconds", 1.0))

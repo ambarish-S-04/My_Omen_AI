@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 # Base paths
 BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = BASE_DIR / "frontend"
 ENV_FILE = BASE_DIR / ".env"
 
 if ENV_FILE.exists():
@@ -13,6 +14,10 @@ if ENV_FILE.exists():
 class Config(BaseModel):
     APP_NAME: str = "OMEN"
     VERSION: str = "3.0.0"
+    
+    # Server Settings
+    HOST: str = os.getenv("HOST", "127.0.0.1")
+    PORT: int = int(os.getenv("PORT", "8000"))
     
     # LLM Provider: "gemini", "ollama", "openai"
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "gemini")

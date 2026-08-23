@@ -26,3 +26,24 @@ class BaseLLMProvider(ABC):
         }
         """
         pass
+
+    async def route_user_prompt(self, user_prompt: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Determines whether the prompt is a personal assistant conversation or an OS action request.
+        Defaults to action mode.
+        """
+        return {
+            "intent": "action",
+            "plan_summary": user_prompt
+        }
+
+    async def generate_commands(self, goal: str, target: str = "pc",
+                                 context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Generates direct executable commands. Defaults to vision-based execution.
+        """
+        return {
+            "method": "vision_needed",
+            "commands": [],
+            "explanation": "Default provider routing to vision-based execution."
+        }

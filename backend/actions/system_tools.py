@@ -102,7 +102,8 @@ class SystemTools:
         try:
             cpu_usage = psutil.cpu_percent(interval=None)
             ram = psutil.virtual_memory()
-            disk = psutil.disk_usage("/")
+            root_drive = os.path.splitdrive(os.getcwd())[0] + ("\\" if os.name == "nt" else "/")
+            disk = psutil.disk_usage(root_drive if root_drive else "/")
             battery = psutil.sensors_battery()
             return {
                 "cpu_percent": cpu_usage,

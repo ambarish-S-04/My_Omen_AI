@@ -367,12 +367,13 @@ class Cortex:
         
         # Process results
         processed = []
-        for i, result in enumerate(results):
+        for i, result in enumerate(raw_results):
             if isinstance(result, Exception):
+                rec = worker_records[i] if i < len(worker_records) else {}
                 processed.append({
-                    "worker_id": workers[i].worker_id,
-                    "worker_name": workers[i].worker_name,
-                    "goal": subtasks[i].get("goal", ""),
+                    "worker_id": rec.get("worker_id", f"WORKER-{i+1}"),
+                    "worker_name": rec.get("worker_name", f"WORKER-{i+1}"),
+                    "goal": subtasks[i].get("goal", "") if i < len(subtasks) else "",
                     "status": "error",
                     "summary": str(result),
                     "total_steps": 0,
