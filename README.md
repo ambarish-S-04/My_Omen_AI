@@ -38,8 +38,13 @@ Double-click **`OMEN`** or **`Launch OMEN.bat`** on your Desktop.
 
 ### Option 2: Run via Terminal
 ```powershell
-cd "d:\CODES\New folder"
+# Navigate to the project directory
+cd My_Omen_AI
+
+# (Optional) Activate virtual environment if created
 .\.venv\Scripts\activate
+
+# Launch OMEN
 python omen.py
 ```
 

@@ -78,6 +78,9 @@ class OpenRouterProvider:
     async def _post(self, messages: List[Dict[str, Any]], temperature: float = 0.1, 
                     max_tokens: int = 800, json_mode: bool = True) -> Optional[str]:
         """Posts to OpenRouter with multi-model fallback cascade."""
+        if not self.api_key:
+            return None
+
         models_to_try = [self.model] + [m for m in OPENROUTER_FALLBACK_MODELS if m != self.model]
         
         headers = {

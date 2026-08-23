@@ -1,8 +1,13 @@
 import io
 import base64
-import edge_tts
 from typing import List, Dict, Any, Optional
 from backend.config import config
+
+try:
+    import edge_tts
+    HAS_EDGE_TTS = True
+except ImportError:
+    HAS_EDGE_TTS = False
 
 VOICES = [
     {"id": "en-US-ChristopherNeural", "name": "Christopher (US Male - Jarvis Style)", "gender": "Male"},
@@ -21,6 +26,8 @@ class VoiceSynthesizer:
         """
         Synthesizes text using edge-tts and returns base64 MP3 string for web audio playback.
         """
+        if not HAS_EDGE_TTS or not text:
+            return None
         try:
             chosen_voice = voice or self.default_voice
             communicate = edge_tts.Communicate(text, chosen_voice, rate=config.VOICE_RATE, pitch=config.VOICE_PITCH)

@@ -346,7 +346,8 @@ class DirectExecutor:
             ip = socket.gethostbyname(hostname)
             cpu = psutil.cpu_percent(interval=0.5)
             mem = psutil.virtual_memory()
-            disk = psutil.disk_usage("/")
+            root_drive = os.path.splitdrive(os.getcwd())[0] + ("\\" if os.name == "nt" else "/")
+            disk = psutil.disk_usage(root_drive if root_drive else "/")
             battery = psutil.sensors_battery()
             return {
                 "status": "success",

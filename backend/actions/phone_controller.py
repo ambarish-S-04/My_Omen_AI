@@ -2,6 +2,7 @@ import os
 import re
 import subprocess
 import io
+import time
 import base64
 import socket
 from pathlib import Path
@@ -357,7 +358,7 @@ class PhoneController:
     def take_photo(self) -> Dict[str, Any]:
         """Opens camera and takes a picture."""
         self.launch_app("camera")
-        subprocess.run(["timeout", "1"], shell=True)
+        time.sleep(1.0)
         # Press camera key or volume down to capture
         self.press_key("camera")
         self.press_key("volume_down")

@@ -65,19 +65,23 @@ class VoiceInterrupter:
         self.is_active = True
         self.on_interrupt_callback = on_interrupt
 
-        try:
-            mic = sr.Microphone()
-            with mic as source:
-                self.recognizer.adjust_for_ambient_noise(source, duration=0.2)
-            
-            # Non-blocking background thread
-            self.stop_listening_fn = self.recognizer.listen_in_background(
-                mic, 
-                self._audio_callback, 
-                phrase_time_limit=4
-            )
-        except Exception as e:
-            self.is_active = False
+        def _init_mic():
+            try:
+                mic = sr.Microphone()
+                with mic as source:
+                    self.recognizer.adjust_for_ambient_noise(source, duration=0.2)
+                
+                # Non-blocking background thread
+                if self.is_active:
+                    self.stop_listening_fn = self.recognizer.listen_in_background(
+                        mic, 
+                        self._audio_callback, 
+                        phrase_time_limit=4
+                    )
+            except Exception:
+                self.is_active = False
+
+        threading.Thread(target=_init_mic, daemon=True).start()
 
     def stop(self):
         """Stops background listening thread."""

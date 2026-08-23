@@ -1,11 +1,14 @@
 @echo off
-title AETHER-OS // Terminal TUI
+title OMEN // Terminal TUI
 cd /d "%~dp0"
 
-echo [*] Activating .venv on D: drive...
-call .venv\Scripts\activate.bat
-
-echo [*] Starting AETHER-OS TUI...
-.venv\Scripts\python.exe cli.py
+if exist ".venv\Scripts\activate.bat" (
+    echo [*] Activating virtual environment...
+    call .venv\Scripts\activate.bat
+    python cli.py %*
+) else (
+    echo [*] Starting OMEN TUI with system Python...
+    python cli.py %*
+)
 
 pause

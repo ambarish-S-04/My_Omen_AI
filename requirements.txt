@@ -11,5 +11,7 @@ edge-tts>=6.1.10
 python-dotenv>=1.0.1
 pydantic>=2.6.4
 pywin32>=306
+pyperclip>=1.8.2
+pygame>=2.5.2
 SpeechRecognition>=3.10.0
 PyAudio>=0.2.14

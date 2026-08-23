@@ -2,10 +2,13 @@
 title OMEN // Autonomous Personal AI Companion & OS Operator
 cd /d "%~dp0"
 
-echo [*] Activating virtual environment on D: drive...
-call .venv\Scripts\activate.bat
-
-echo [*] Starting OMEN...
-.venv\Scripts\python.exe omen.py
+if exist ".venv\Scripts\activate.bat" (
+    echo [*] Activating virtual environment...
+    call .venv\Scripts\activate.bat
+    python omen.py %*
+) else (
+    echo [*] Starting OMEN with system Python...
+    python omen.py %*
+)
 
 pause
