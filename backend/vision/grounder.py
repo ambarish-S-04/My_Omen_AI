@@ -6,35 +6,45 @@ from backend.vision.screen_capture import screen_capturer
 
 class CoordinateGrounder:
     def __init__(self):
-        self.screen_width, self.screen_height = screen_capturer.get_screen_size()
+        self.update_resolution()
 
     def update_resolution(self):
-        self.screen_width, self.screen_height = screen_capturer.get_screen_size()
+        info = screen_capturer.get_active_monitor_info()
+        self.screen_width = info["width"]
+        self.screen_height = info["height"]
+        self.monitor_left = info.get("left", 0)
+        self.monitor_top = info.get("top", 0)
 
     def norm_to_pixel(self, norm_x: float, norm_y: float, scale_range: float = 1000.0) -> Tuple[int, int]:
         """
-        Converts normalized coordinates (e.g. 0-1000 or 0.0-1.0) to absolute screen pixels (X, Y).
+        Converts normalized coordinates (0-1000) to absolute Windows desktop pixels (X, Y),
+        accounting for active monitor offsets (left, top).
         """
         self.update_resolution()
         if scale_range == 1.0 or (norm_x <= 1.0 and norm_y <= 1.0 and norm_x > 0 and norm_y > 0):
-            pixel_x = int(norm_x * self.screen_width)
-            pixel_y = int(norm_y * self.screen_height)
+            rel_x = int(norm_x * self.screen_width)
+            rel_y = int(norm_y * self.screen_height)
         else:
-            pixel_x = int((norm_x / scale_range) * self.screen_width)
-            pixel_y = int((norm_y / scale_range) * self.screen_height)
+            rel_x = int((norm_x / scale_range) * self.screen_width)
+            rel_y = int((norm_y / scale_range) * self.screen_height)
         
-        # Clamp within screen bounds
-        pixel_x = max(0, min(self.screen_width - 1, pixel_x))
-        pixel_y = max(0, min(self.screen_height - 1, pixel_y))
+        # Clamp within active monitor bounds
+        rel_x = max(0, min(self.screen_width - 1, rel_x))
+        rel_y = max(0, min(self.screen_height - 1, rel_y))
+        
+        pixel_x = self.monitor_left + rel_x
+        pixel_y = self.monitor_top + rel_y
         return pixel_x, pixel_y
 
     def pixel_to_norm(self, pixel_x: int, pixel_y: int, scale_range: float = 1000.0) -> Tuple[int, int]:
         """
-        Converts pixel coordinates to normalized range (0-1000).
+        Converts desktop pixel coordinates to normalized range (0-1000) relative to active monitor.
         """
         self.update_resolution()
-        norm_x = int((pixel_x / self.screen_width) * scale_range)
-        norm_y = int((pixel_y / self.screen_height) * scale_range)
+        rel_x = pixel_x - self.monitor_left
+        rel_y = pixel_y - self.monitor_top
+        norm_x = int((max(0, min(self.screen_width, rel_x)) / self.screen_width) * scale_range)
+        norm_y = int((max(0, min(self.screen_height, rel_y)) / self.screen_height) * scale_range)
         return norm_x, norm_y
 
     def annotate_action(

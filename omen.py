@@ -11,6 +11,8 @@ from backend.core.agent import aether_agent
 from backend.core.cortex import cortex
 from backend.core.safety import safety_guard
 from backend.core.memory import memory_store
+from backend.core.recipes import recipe_engine
+from backend.core.self_healing import self_healing_engine
 from backend.actions.system_tools import system_tools
 from backend.actions.window_manager import window_manager
 from backend.actions.phone_controller import phone_controller
@@ -278,7 +280,16 @@ class OmenTerminalApp:
             elif event == "worker_step_done":
                 step = data.get("step", "?")
                 diff = data.get("screen_diff", 0)
-                print(f"    {DIM}Done | Screen Δ: {diff}%{RESET}")
+                healing_str = f" | {YELLOW}🛠️ Self-Healing Active{RESET}" if data.get("self_healing") else ""
+                print(f"    {DIM}Done | Screen Δ: {diff}%{healing_str}{RESET}")
+
+            elif event in ["auto_recovery_triggered", "worker_auto_recovery"]:
+                diag = data.get("diagnostic", "")
+                strat = data.get("strategy", "")
+                rec = data.get("recommendation", "")
+                print(f"\n  {YELLOW}{BOLD}🛠️ [AUTO-RECOVERY ENGAGED]{RESET} Strategy: {strat}")
+                print(f"    {DIM}Diagnosis: {diag}{RESET}")
+                print(f"    {GREEN}Corrective Action: {rec}{RESET}")
 
             elif event == "worker_completed":
                 summary = data.get("summary", "Done.")
@@ -434,6 +445,86 @@ class OmenTerminalApp:
                 goal = w.current_plan.goal if w.current_plan else "N/A"
                 print(f"  {wc}[{w.worker_name}]{RESET} Status: {status} | Goal: {goal}")
             print()
+            return
+
+        if cmd_lower in ["monitors", "displays", "screens"]:
+            mons = screen_capturer.list_monitors()
+            print(f"\n{CYAN}{BOLD}Connected Displays & Monitors ({len(mons)}):{RESET}")
+            for m in mons:
+                active_str = f" {GREEN}{BOLD}[ACTIVE]{RESET}" if m.get("is_active") else ""
+                prim_str = f" {YELLOW}(Primary){RESET}" if m.get("is_primary") else ""
+                print(f"  • {BOLD}[{m['index']}]{RESET} {m['name']}{prim_str}{active_str} — {m['width']}x{m['height']} at ({m['left']}, {m['top']})")
+            print(f"\n{DIM}Tip: Type 'display 1' or 'display 2' or 'display 0' (all) to switch perception monitor.{RESET}\n")
+            return
+
+        if cmd_lower.startswith(("display ", "monitor ", "screen ")):
+            parts = clean.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                idx = int(parts[1])
+                success = screen_capturer.select_monitor(idx)
+                if success:
+                    mon_info = screen_capturer.get_active_monitor_info()
+                    print(f"{GREEN}{BOLD}✔ Active display switched to:{RESET} {mon_info['name']} ({mon_info['width']}x{mon_info['height']})\n")
+                    await self.speak(f"Switched display to {mon_info['name']}")
+                else:
+                    print(f"{RED}Invalid monitor index: {idx}{RESET}")
+            return
+
+        if cmd_lower.startswith(("learn ", "record ")):
+            sub = clean[6:].strip() if cmd_lower.startswith("learn ") else clean[7:].strip()
+            if sub.lower() in ["stop", "end", "save"]:
+                res = recipe_engine.stop_recording()
+                if res.get("status") == "saved":
+                    print(f"\n{GREEN}{BOLD}✔ Macro Recipe Saved:{RESET} '{res['name']}' ({res['total_steps']} steps recorded)\n")
+                    await self.speak(f"Recipe {res['name']} saved.")
+                else:
+                    print(f"\n{YELLOW}{res.get('message', 'No active recording.')}{RESET}\n")
+                return
+            elif sub:
+                parts = sub.split(maxsplit=1)
+                r_name = parts[0]
+                r_desc = parts[1] if len(parts) > 1 else ""
+                res = recipe_engine.start_recording(r_name, r_desc)
+                print(f"\n{GREEN}{BOLD}🔴 [LEARN MODE ACTIVE]{RESET} Recording steps into recipe '{r_name}'...")
+                print(f"{DIM}Execute actions or give commands. Type 'learn stop' when finished.{RESET}\n")
+                await self.speak(f"Recording recipe {r_name}.")
+                return
+
+        if cmd_lower in ["recipes", "macros", "list recipes"]:
+            recs = recipe_engine.list_recipes()
+            print(f"\n{CYAN}{BOLD}Saved Macro Recipes ({len(recs)}):{RESET}")
+            if not recs:
+                print(f"  {DIM}No recipes saved yet. Type 'learn <name>' to record a macro workflow.{RESET}")
+            for r in recs:
+                step_cnt = len(r.get("steps", []))
+                print(f"  • {BOLD}{r['name']}{RESET} ({step_cnt} steps) — {DIM}{r.get('description', '')}{RESET}")
+            print(f"\n{DIM}Tip: Type 'play <recipe_name>' to execute deterministically ($0 tokens).{RESET}\n")
+            return
+
+        if cmd_lower.startswith(("play ", "replay ", "run recipe ")):
+            if cmd_lower.startswith("run recipe "):
+                r_name = clean[11:].strip()
+            elif cmd_lower.startswith("replay "):
+                r_name = clean[7:].strip()
+            else:
+                r_name = clean[5:].strip()
+
+            print(f"\n{GREEN}{BOLD}⚡ [PLAYING MACRO RECIPE]{RESET} '{r_name}'...")
+            await self.speak(f"Playing recipe {r_name}")
+            res = await recipe_engine.play_recipe(r_name, dry_run=False)
+            if res.get("status") == "completed":
+                print(f"{GREEN}{BOLD}✔ {res.get('summary')}{RESET}\n")
+            else:
+                print(f"{RED}{res.get('summary') or res.get('message')}{RESET}\n")
+            return
+
+        if cmd_lower.startswith("delete recipe "):
+            r_name = clean[14:].strip()
+            deleted = recipe_engine.delete_recipe(r_name)
+            if deleted:
+                print(f"{GREEN}{BOLD}✔ Deleted recipe '{r_name}'.{RESET}\n")
+            else:
+                print(f"{RED}Recipe '{r_name}' not found.{RESET}\n")
             return
 
         if cmd_lower == "history":

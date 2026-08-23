@@ -8,6 +8,8 @@ from backend.config import config
 from backend.core.agent import aether_agent
 from backend.core.safety import safety_guard
 from backend.core.memory import memory_store
+from backend.core.recipes import recipe_engine
+from backend.core.self_healing import self_healing_engine
 from backend.actions.system_tools import system_tools
 from backend.actions.window_manager import window_manager
 from backend.vision.screen_capture import screen_capturer
@@ -220,6 +222,81 @@ async def main_tui_loop():
                 for t in tasks:
                     print(f"  • [{t['status'].upper()}] {t['goal']} ({len(t['steps'])} steps)")
                 print()
+                continue
+
+            elif cmd_lower in ["monitors", "displays", "screens"]:
+                mons = screen_capturer.list_monitors()
+                print(f"\n{CYAN}{BOLD}Connected Displays & Monitors ({len(mons)}):{RESET}")
+                for m in mons:
+                    active_str = f" {GREEN}{BOLD}[ACTIVE]{RESET}" if m.get("is_active") else ""
+                    prim_str = f" {YELLOW}(Primary){RESET}" if m.get("is_primary") else ""
+                    print(f"  • {BOLD}[{m['index']}]{RESET} {m['name']}{prim_str}{active_str} — {m['width']}x{m['height']} at ({m['left']}, {m['top']})")
+                print(f"\n{DIM}Tip: Type 'display 1' or 'display 2' or 'display 0' to switch perception screen.{RESET}\n")
+                continue
+
+            elif cmd_lower.startswith(("display ", "monitor ", "screen ")):
+                parts = user_input.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    idx = int(parts[1])
+                    success = screen_capturer.select_monitor(idx)
+                    if success:
+                        mon_info = screen_capturer.get_active_monitor_info()
+                        print(f"{GREEN}{BOLD}✔ Active display switched to:{RESET} {mon_info['name']} ({mon_info['width']}x{mon_info['height']})\n")
+                    else:
+                        print(f"{RED}Invalid monitor index: {idx}{RESET}")
+                continue
+
+            elif cmd_lower.startswith(("learn ", "record ")):
+                sub = user_input[6:].strip() if cmd_lower.startswith("learn ") else user_input[7:].strip()
+                if sub.lower() in ["stop", "end", "save"]:
+                    res = recipe_engine.stop_recording()
+                    if res.get("status") == "saved":
+                        print(f"\n{GREEN}{BOLD}✔ Macro Recipe Saved:{RESET} '{res['name']}' ({res['total_steps']} steps recorded)\n")
+                    else:
+                        print(f"\n{YELLOW}{res.get('message', 'No active recording.')}{RESET}\n")
+                elif sub:
+                    parts = sub.split(maxsplit=1)
+                    r_name = parts[0]
+                    r_desc = parts[1] if len(parts) > 1 else ""
+                    res = recipe_engine.start_recording(r_name, r_desc)
+                    print(f"\n{GREEN}{BOLD}🔴 [LEARN MODE ACTIVE]{RESET} Recording steps into recipe '{r_name}'...")
+                    print(f"{DIM}Execute actions or give goals. Type 'learn stop' when finished.{RESET}\n")
+                continue
+
+            elif cmd_lower in ["recipes", "macros", "list recipes"]:
+                recs = recipe_engine.list_recipes()
+                print(f"\n{CYAN}{BOLD}Saved Macro Recipes ({len(recs)}):{RESET}")
+                if not recs:
+                    print(f"  {DIM}No recipes saved yet. Type 'learn <name>' to record a workflow.{RESET}")
+                for r in recs:
+                    step_cnt = len(r.get("steps", []))
+                    print(f"  • {BOLD}{r['name']}{RESET} ({step_cnt} steps) — {DIM}{r.get('description', '')}{RESET}")
+                print(f"\n{DIM}Tip: Type 'play <recipe_name>' to execute deterministically ($0 tokens).{RESET}\n")
+                continue
+
+            elif cmd_lower.startswith(("play ", "replay ", "run recipe ")):
+                if cmd_lower.startswith("run recipe "):
+                    r_name = user_input[11:].strip()
+                elif cmd_lower.startswith("replay "):
+                    r_name = user_input[7:].strip()
+                else:
+                    r_name = user_input[5:].strip()
+
+                print(f"\n{GREEN}{BOLD}⚡ [PLAYING MACRO RECIPE]{RESET} '{r_name}'...")
+                res = await recipe_engine.play_recipe(r_name, dry_run=False)
+                if res.get("status") == "completed":
+                    print(f"{GREEN}{BOLD}✔ {res.get('summary')}{RESET}\n")
+                else:
+                    print(f"{RED}{res.get('summary') or res.get('message')}{RESET}\n")
+                continue
+
+            elif cmd_lower.startswith("delete recipe "):
+                r_name = user_input[14:].strip()
+                deleted = recipe_engine.delete_recipe(r_name)
+                if deleted:
+                    print(f"{GREEN}{BOLD}✔ Deleted recipe '{r_name}'.{RESET}\n")
+                else:
+                    print(f"{RED}Recipe '{r_name}' not found.{RESET}\n")
                 continue
 
             elif cmd_lower.startswith("ghost "):

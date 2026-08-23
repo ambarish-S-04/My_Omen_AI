@@ -22,11 +22,23 @@
 - Taps, swipes, typing, app launching (WhatsApp, Spotify, YouTube, Instagram, Camera, etc.), battery monitoring, and lock/unlock.
 - Hybrid Multi-Agent: laptop workers and phone workers can execute in parallel!
 
-### 3. 🎙️ Continuous Hands-Free Voice (VAD)
+### 4. 🛠️ Auto-Recovery & Self-Healing Loop
+- Real-time detection of stalled UI interactions and 0% visual delta states.
+- Automatic recovery interventions: foreground window refocusing, click jitter re-grounding, modal dialog dismissal via `Esc`, and self-correcting prompt feedback.
+
+### 5. 📼 Macro / Recipe Recording ("Learn Mode")
+- Record repeated user/agent workflows into reusable named recipes saved in SQLite.
+- Replay workflows deterministically at lightning speed with zero LLM token costs (`play <recipe_name>`).
+
+### 6. 🖥️ Multi-Monitor Display Awareness
+- Detects all connected physical and virtual displays with per-monitor bounding boxes.
+- Seamless coordinate normalization (0-1000) per display, canvas spanning, and live display switching (`display 1`, `display 2`, `display 0`).
+
+### 7. 🎙️ Continuous Hands-Free Voice (VAD)
 - Real-time speech recognition with automatic silence detection. Speak your command; it auto-executes when you pause.
 - Built-in Voice Stop commands: say *"Stop"*, *"Cancel"*, or *"Abort"* anytime to freeze execution.
 
-### 4. 🛡️ Hardware & Hotkey Fail-Safes
+### 8. 🛡️ Hardware & Hotkey Fail-Safes
 - Moving your physical mouse to any screen corner or hitting **`ESC`** immediately halts all automated actions.
 
 ---
@@ -58,14 +70,20 @@ OMEN ❯ Explain how quantum entanglement works
 OMEN ❯ Open Notepad and write a poem about artificial intelligence
 OMEN ❯ on phone open Spotify and play songs
 OMEN ❯ on phone open WhatsApp and send message
-OMEN ❯ phone status     (Check connected phone battery & info)
-OMEN ❯ phone hotspot    (Auto-connect to phone via Hotspot)
-OMEN ❯ voice            (Single voice input)
-OMEN ❯ handsfree        (Continuous voice loop)
-OMEN ❯ agents           (List active worker agents)
-OMEN ❯ windows          (List open desktop apps)
-OMEN ❯ history          (Show past memories and tasks)
-OMEN ❯ stats            (CPU, RAM, display telemetry)
-OMEN ❯ clear            (Clear screen)
-OMEN ❯ exit             (Quit OMEN)
+OMEN ❯ learn morning_routine (Start recording a new macro recipe)
+OMEN ❯ learn stop            (Save active recipe to SQLite)
+OMEN ❯ recipes               (List saved macro recipes)
+OMEN ❯ play morning_routine  (Replay macro recipe deterministically - $0 cost)
+OMEN ❯ monitors              (List connected displays & layout)
+OMEN ❯ display 2             (Switch active perception monitor)
+OMEN ❯ phone status          (Check connected phone battery & info)
+OMEN ❯ phone hotspot         (Auto-connect to phone via Hotspot)
+OMEN ❯ voice                 (Single voice input)
+OMEN ❯ handsfree             (Continuous voice loop)
+OMEN ❯ agents                (List active worker agents)
+OMEN ❯ windows               (List open desktop apps)
+OMEN ❯ history               (Show past memories and tasks)
+OMEN ❯ stats                 (CPU, RAM, display telemetry)
+OMEN ❯ clear                 (Clear screen)
+OMEN ❯ exit                  (Quit OMEN)
 ```

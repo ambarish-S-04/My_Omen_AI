@@ -106,6 +106,28 @@ class MemoryStore:
             """, (name, description, json.dumps(steps, ensure_ascii=False), time.time()))
             conn.commit()
 
+    def get_recipe(self, name: str) -> Optional[Dict[str, Any]]:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM recipes WHERE LOWER(name) = LOWER(?) LIMIT 1", (name.strip(),))
+            r = cursor.fetchone()
+            if r:
+                return {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "description": r["description"],
+                    "steps": json.loads(r["steps_json"]) if r["steps_json"] else [],
+                    "created_at": r["created_at"]
+                }
+            return None
+
+    def delete_recipe(self, name: str) -> bool:
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM recipes WHERE LOWER(name) = LOWER(?)", (name.strip(),))
+            conn.commit()
+            return cursor.rowcount > 0
+
     def list_recipes(self) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
             cursor = conn.cursor()

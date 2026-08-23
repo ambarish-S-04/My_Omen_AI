@@ -13,6 +13,8 @@ from backend.actions.system_tools import system_tools
 from backend.actions.web_tools import web_tools
 from backend.core.safety import safety_guard
 from backend.core.planner import TaskPlan
+from backend.core.self_healing import self_healing_engine
+from backend.core.recipes import recipe_engine
 from backend.llm import get_llm_provider
 
 # UI action mutex — only one agent can control mouse/keyboard at a time
@@ -89,10 +91,13 @@ class WorkerAgent:
                     b64_img, s_w, s_h = screen_capturer.capture_base64_jpeg(max_dim=1280)
                     fg_window = window_manager.get_foreground_window_title()
                     clipboard_snip = system_tools.get_clipboard()
+                    active_mon = screen_capturer.get_active_monitor_info()
+                    healing_prompt = self_healing_engine.format_self_healing_prompt_feedback()
                 
                 system_ctx = {
-                    "foreground_window": fg_window,
-                    "clipboard": clipboard_snip
+                    "foreground_window": fg_window + (f" ({healing_prompt})" if healing_prompt else ""),
+                    "clipboard": clipboard_snip,
+                    "active_monitor": active_mon.get("name", "Display 1")
                 }
                 
                 # LLM Reasoning
@@ -112,6 +117,9 @@ class WorkerAgent:
                 target_label = decision.get("target_label", "")
                 box = decision.get("bounding_box", None)
                 
+                if recipe_engine.is_recording:
+                    recipe_engine.record_step(action=action, params=params, thought=thought, target_label=target_label)
+
                 self.current_plan.add_step(thought, action, params, target_label)
                 
                 await self.broadcast("worker_step", {
@@ -159,6 +167,24 @@ class WorkerAgent:
                     after_img = screen_capturer.capture_pil()
                 diff_pct = calculate_screen_diff_percentage(before_img, after_img)
                 
+                # Auto-Recovery & Self-Healing check
+                is_stuck, diag, hint = self_healing_engine.assess_step(
+                    action=action,
+                    params=params,
+                    action_success=bool(action_result),
+                    screen_diff_pct=diff_pct,
+                    target_app=fg_window
+                )
+                if is_stuck and hint:
+                    rec_res = self_healing_engine.execute_auto_recovery(hint, target_app=fg_window)
+                    await self.broadcast("worker_auto_recovery", {
+                        "step": step_count,
+                        "diagnostic": diag,
+                        "strategy": hint.get("strategy"),
+                        "recommendation": hint.get("recommendation"),
+                        "recovery_action": rec_res
+                    })
+
                 step_record = {
                     "step": step_count,
                     "thought": thought,
@@ -166,6 +192,7 @@ class WorkerAgent:
                     "params": params,
                     "result": action_result,
                     "screen_diff_pct": diff_pct,
+                    "self_healing_active": is_stuck,
                     "status": "done" if action_result else "failed"
                 }
                 history.append(step_record)
@@ -173,7 +200,8 @@ class WorkerAgent:
                 await self.broadcast("worker_step_done", {
                     "step": step_count,
                     "result": str(action_result)[:100] if action_result else "failed",
-                    "screen_diff": diff_pct
+                    "screen_diff": diff_pct,
+                    "self_healing": is_stuck
                 })
         
         except Exception as e:
