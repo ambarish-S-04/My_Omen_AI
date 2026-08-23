@@ -246,14 +246,32 @@ async def main_tui_loop():
                         print(f"{RED}Invalid monitor index: {idx}{RESET}")
                 continue
 
-            elif cmd_lower.startswith(("learn ", "record ")):
-                sub = user_input[6:].strip() if cmd_lower.startswith("learn ") else user_input[7:].strip()
+            elif cmd_lower.startswith(("learn ", "record ", "teach ")):
+                prefix_len = 6 if cmd_lower.startswith("learn ") else (7 if cmd_lower.startswith("record ") else 6)
+                sub = user_input[prefix_len:].strip()
                 if sub.lower() in ["stop", "end", "save"]:
                     res = recipe_engine.stop_recording()
                     if res.get("status") == "saved":
                         print(f"\n{GREEN}{BOLD}✔ Macro Recipe Saved:{RESET} '{res['name']}' ({res['total_steps']} steps recorded)\n")
                     else:
                         print(f"\n{YELLOW}{res.get('message', 'No active recording.')}{RESET}\n")
+                elif ":" in sub or " how to " in sub.lower():
+                    # One-shot Automatic Learn Mode
+                    if ":" in sub:
+                        r_name, r_goal = sub.split(":", 1)
+                        r_name = r_name.strip()
+                        r_goal = r_goal.strip()
+                    else:
+                        import re
+                        r_goal = sub
+                        r_name = re.sub(r'[^a-zA-Z0-9_]', '_', r_goal.lower()[:24]).strip('_')
+
+                    recipe_engine.start_recording(r_name, f"Auto-learned recipe for: {r_goal}")
+                    print(f"\n{GREEN}{BOLD}🔴 [AUTO-LEARN ACTIVE]{RESET} Executing '{r_goal}' and recording into recipe '{r_name}'...")
+                    await run_cli_task(r_goal, dry_run=False)
+                    res = recipe_engine.stop_recording()
+                    if res.get("status") == "saved":
+                        print(f"\n{GREEN}{BOLD}✔ Auto-Learning Completed:{RESET} Recipe '{res['name']}' saved ({res['total_steps']} steps)!\n")
                 elif sub:
                     parts = sub.split(maxsplit=1)
                     r_name = parts[0]
@@ -261,6 +279,22 @@ async def main_tui_loop():
                     res = recipe_engine.start_recording(r_name, r_desc)
                     print(f"\n{GREEN}{BOLD}🔴 [LEARN MODE ACTIVE]{RESET} Recording steps into recipe '{r_name}'...")
                     print(f"{DIM}Execute actions or give goals. Type 'learn stop' when finished.{RESET}\n")
+                continue
+
+            elif cmd_lower.startswith(("save last as ", "save last task as ", "save recipe ")):
+                if cmd_lower.startswith("save last task as "):
+                    r_name = user_input[18:].strip()
+                elif cmd_lower.startswith("save last as "):
+                    r_name = user_input[13:].strip()
+                else:
+                    r_name = user_input[12:].strip()
+
+                res = recipe_engine.save_from_recent_task(r_name)
+                if res.get("status") == "saved":
+                    print(f"\n{GREEN}{BOLD}✔ Converted Last Task to Recipe:{RESET} '{res['name']}' ({res['total_steps']} steps)")
+                    print(f"  {DIM}Goal: {res.get('source_goal')}{RESET}\n")
+                else:
+                    print(f"\n{YELLOW}{res.get('message')}{RESET}\n")
                 continue
 
             elif cmd_lower in ["recipes", "macros", "list recipes"]:

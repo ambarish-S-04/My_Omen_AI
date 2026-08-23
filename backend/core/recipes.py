@@ -97,6 +97,47 @@ class RecipeEngine:
         """Deletes a saved recipe."""
         return memory_store.delete_recipe(name)
 
+    def save_from_recent_task(self, name: str, description: str = "") -> Dict[str, Any]:
+        """
+        Automatically extracts the steps from the most recently completed task
+        in episodic memory and saves them as a macro recipe.
+        """
+        tasks = memory_store.get_recent_tasks(limit=1)
+        if not tasks:
+            return {"status": "error", "message": "No recent task found in memory to save."}
+
+        last_task = tasks[0]
+        raw_steps = last_task.get("steps", [])
+        if not raw_steps:
+            return {"status": "error", "message": "The recent task contained no executable steps."}
+
+        clean_steps = []
+        for s in raw_steps:
+            action = s.get("action")
+            if action and action not in ["finish", "summarize", "wait"]:
+                clean_steps.append({
+                    "step": len(clean_steps) + 1,
+                    "action": action,
+                    "params": s.get("params", {}),
+                    "thought": s.get("thought", ""),
+                    "target_label": s.get("target_label", ""),
+                    "timestamp": time.time()
+                })
+
+        if not clean_steps:
+            return {"status": "error", "message": "No valid interactive action steps found to convert."}
+
+        desc = description.strip() or f"Auto-learned recipe from goal: '{last_task.get('goal', '')}'"
+        memory_store.save_recipe(name=name.strip(), description=desc, steps=clean_steps)
+
+        return {
+            "status": "saved",
+            "name": name.strip(),
+            "description": desc,
+            "total_steps": len(clean_steps),
+            "source_goal": last_task.get("goal")
+        }
+
     async def play_recipe(self, name: str, dry_run: bool = False, speed_multiplier: float = 1.0) -> Dict[str, Any]:
         """
         Replays a saved recipe sequence deterministically with safety failsafes.

@@ -470,8 +470,9 @@ class OmenTerminalApp:
                     print(f"{RED}Invalid monitor index: {idx}{RESET}")
             return
 
-        if cmd_lower.startswith(("learn ", "record ")):
-            sub = clean[6:].strip() if cmd_lower.startswith("learn ") else clean[7:].strip()
+        if cmd_lower.startswith(("learn ", "record ", "teach ")):
+            prefix_len = 6 if cmd_lower.startswith("learn ") else (7 if cmd_lower.startswith("record ") else 6)
+            sub = clean[prefix_len:].strip()
             if sub.lower() in ["stop", "end", "save"]:
                 res = recipe_engine.stop_recording()
                 if res.get("status") == "saved":
@@ -479,6 +480,25 @@ class OmenTerminalApp:
                     await self.speak(f"Recipe {res['name']} saved.")
                 else:
                     print(f"\n{YELLOW}{res.get('message', 'No active recording.')}{RESET}\n")
+                return
+            elif ":" in sub or " how to " in sub.lower():
+                # One-shot Automatic Learn Mode: 'learn <name>: <goal>' or 'learn how to <goal>'
+                if ":" in sub:
+                    r_name, r_goal = sub.split(":", 1)
+                    r_name = r_name.strip()
+                    r_goal = r_goal.strip()
+                else:
+                    # e.g. 'learn how to open notepad and type hello'
+                    r_goal = sub
+                    r_name = re.sub(r'[^a-zA-Z0-9_]', '_', r_goal.lower()[:24]).strip('_')
+
+                recipe_engine.start_recording(r_name, f"Auto-learned recipe for: {r_goal}")
+                print(f"\n{GREEN}{BOLD}🔴 [AUTO-LEARN ACTIVE]{RESET} Executing '{r_goal}' and recording into recipe '{r_name}'...")
+                await self.speak(f"Learning recipe {r_name}")
+                await self.process_command(r_goal)
+                res = recipe_engine.stop_recording()
+                if res.get("status") == "saved":
+                    print(f"\n{GREEN}{BOLD}✔ Auto-Learning Completed:{RESET} Recipe '{res['name']}' saved ({res['total_steps']} steps)!\n")
                 return
             elif sub:
                 parts = sub.split(maxsplit=1)
@@ -489,6 +509,23 @@ class OmenTerminalApp:
                 print(f"{DIM}Execute actions or give commands. Type 'learn stop' when finished.{RESET}\n")
                 await self.speak(f"Recording recipe {r_name}.")
                 return
+
+        if cmd_lower.startswith(("save last as ", "save last task as ", "save recipe ")):
+            if cmd_lower.startswith("save last task as "):
+                r_name = clean[18:].strip()
+            elif cmd_lower.startswith("save last as "):
+                r_name = clean[13:].strip()
+            else:
+                r_name = clean[12:].strip()
+
+            res = recipe_engine.save_from_recent_task(r_name)
+            if res.get("status") == "saved":
+                print(f"\n{GREEN}{BOLD}✔ Converted Last Task to Recipe:{RESET} '{res['name']}' ({res['total_steps']} steps)")
+                print(f"  {DIM}Goal: {res.get('source_goal')}{RESET}\n")
+                await self.speak(f"Saved last task as recipe {res['name']}")
+            else:
+                print(f"\n{YELLOW}{res.get('message')}{RESET}\n")
+            return
 
         if cmd_lower in ["recipes", "macros", "list recipes"]:
             recs = recipe_engine.list_recipes()
